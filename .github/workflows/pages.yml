@@ -19,33 +19,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
     steps:
       - name: Check out the public feed revision
         uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Skip superseded queued revisions
-        id: current
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          head=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')
-          if [[ "${head}" == "${GITHUB_SHA}" ]]; then
-            echo 'publish=true' >> "${GITHUB_OUTPUT}"
-          else
-            echo 'publish=false' >> "${GITHUB_OUTPUT}"
-            echo "Skipping superseded feed revision ${GITHUB_SHA}."
-          fi
       - name: Prepare only the public appcast
-        if: steps.current.outputs.publish == 'true'
         run: |
           set -euo pipefail
           test -f appcast.xml && test ! -L appcast.xml
@@ -63,21 +50,43 @@ jobs:
           mkdir .pages-site
           install -m 0644 appcast.xml .pages-site/appcast.xml
       - name: Upload the feed artifact
-        if: steps.current.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: .pages-site
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+    env:
+      PAGES_ARTIFACT_NAME: ${{ needs.build.outputs.artifact_name }}
+    steps:
+      - name: Skip superseded queued revisions
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')
+          if [[ "${head}" == "${GITHUB_SHA}" ]]; then
+            echo 'publish=true' >> "${GITHUB_OUTPUT}"
+          else
+            echo 'publish=false' >> "${GITHUB_OUTPUT}"
+            echo "Skipping superseded feed revision ${GITHUB_SHA}."
+          fi
       - name: Wait until the feed artifact is listed
         if: steps.current.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        # deploy-pages looks the artifact up once, right after the upload. GitHub's
-        # artifact list can lag a finalized upload, and the deploy then fails with
-        # "Found 0 artifact(s)" (IRV-710). Wait until the same lookup sees it.
+        # An uploaded artifact can take time to appear in the REST list (IRV-710).
         run: |
           set -euo pipefail
           for attempt in $(seq 1 30); do
-            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages" --jq '.total_count')
+            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=${PAGES_ARTIFACT_NAME}" --jq '.total_count')
             if (( count > 0 )); then
               echo "Feed artifact listed after ${attempt} lookup(s)."
               exit 0
@@ -86,9 +95,26 @@ jobs:
               sleep 2
             fi
           done
-          echo '::error::The github-pages artifact was uploaded but never appeared in this run'"'"'s artifact list.'
+          echo "::error::The uploaded ${PAGES_ARTIFACT_NAME} artifact never appeared in this run's artifact list."
           exit 1
       - name: Deploy the feed
         if: steps.current.outputs.publish == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+      # The action's artifact lookup can lag REST. Give it one more try if
+      # it failed before returning a deployment URL (IRV-742).
+      - name: Wait before retrying deployment
+        if: steps.deployment.outcome == 'failure' && steps.deployment.outputs.page_url == ''
+        run: sleep 10
+      - name: Retry the feed deployment
+        if: steps.deployment.outcome == 'failure' && steps.deployment.outputs.page_url == ''
+        id: retry
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+      - name: Report a failed Pages deployment
+        if: steps.deployment.outcome == 'failure' && steps.deployment.outputs.page_url != ''
+        run: exit 1
