@@ -3,13 +3,13 @@
     <channel>
         <title>Irving</title>
         <item>
-            <title>0.2.331</title>
-            <pubDate>Sat, 19 Dec 2026 11:12:52 -0800</pubDate>
-            <ns0:version>20261219190151</ns0:version>
-            <ns0:shortVersionString>0.2.331</ns0:shortVersionString>
+            <title>0.2.332</title>
+            <pubDate>Sun, 20 Dec 2026 09:32:55 -0800</pubDate>
+            <ns0:version>20261220172139</ns0:version>
+            <ns0:shortVersionString>0.2.332</ns0:shortVersionString>
             <ns0:minimumSystemVersion>26.2</ns0:minimumSystemVersion>
             <ns0:hardwareRequirements>arm64</ns0:hardwareRequirements>
-            <enclosure url="https://github.com/mettabit-io/irving-updates/releases/download/v0.2.331/Irving-0.2.331-676bdb61d207efa7358e51a8d51a09b1d8fcb02abe9d6c2d342dddf0e14eb272.zip" length="61308076" type="application/octet-stream" ns0:edSignature="yTjeA/eyQgjpXXiaT0KMS3fMpNIrzkvVCcaT5+jwRgxIgkV7knfLbs/5yFSofWRr/r9cxOI7s7Vv43S35vUpDQ==" />
-        <ns1:sourceSHA>e567dc2474c84a8bb76d4028f3ac70f3251a31a4</ns1:sourceSHA></item>
+            <enclosure url="https://github.com/mettabit-io/irving-updates/releases/download/v0.2.332/Irving-0.2.332-35b0fdbe766da0d8b0651dbb76360f84c41e13df84dd346bbce1e5ccc1c9501e.zip" length="61307967" type="application/octet-stream" ns0:edSignature="kV2cJDlrPSyZZlBjr2D1ZqbupCKyZu9YlV7JycUXvZkgsyGYnQUOoKAoKbymDf7F5g5E+Gn7msUCmE5LLuIUBQ==" />
+        <ns1:sourceSHA>0941b1803a45204127be13144e3c5288b1b65105</ns1:sourceSHA></item>
     </channel>
 </rss>
